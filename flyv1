@@ -1,0 +1,133 @@
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 250, 0, 160)
+frame.Position = UDim2.new(0, 20, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(255, 255, 102) -- Vàng chuối
+frame.BackgroundTransparency = 0
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+
+local toggleButton = Instance.new("TextButton", frame)
+toggleButton.Size = UDim2.new(1, -20, 0, 40)
+toggleButton.Position = UDim2.new(0, 10, 0, 10)
+toggleButton.Text = "🚀 Fly: OFF"
+toggleButton.TextSize = 18
+toggleButton.Font = Enum.Font.SourceSansBold
+toggleButton.BackgroundColor3 = Color3.fromRGB(255, 204, 0)
+toggleButton.BorderSizePixel = 0
+toggleButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+Instance.new("UICorner", toggleButton).CornerRadius = UDim.new(0, 6)
+
+-- Nhãn tốc độ
+local speedLabel = Instance.new("TextLabel", frame)
+speedLabel.Size = UDim2.new(1, -20, 0, 20)
+speedLabel.Position = UDim2.new(0, 10, 0, 60)
+speedLabel.Text = "Tốc độ: 50"
+speedLabel.TextSize = 16
+speedLabel.Font = Enum.Font.SourceSansBold
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+
+-- Thanh slider
+local sliderBack = Instance.new("Frame", frame)
+sliderBack.Size = UDim2.new(1, -20, 0, 10)
+sliderBack.Position = UDim2.new(0, 10, 0, 90)
+sliderBack.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
+sliderBack.BorderSizePixel = 0
+Instance.new("UICorner", sliderBack).CornerRadius = UDim.new(0, 5)
+
+local sliderFill = Instance.new("Frame", sliderBack)
+sliderFill.Size = UDim2.new(0.5, 0, 1, 0) -- 50%
+sliderFill.BackgroundColor3 = Color3.fromRGB(255, 153, 0)
+sliderFill.BorderSizePixel = 0
+Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(0, 5)
+
+-- Biến
+local flying = false
+local speed = 50
+local dragging = false
+local bodyGyro, bodyVelocity
+
+-- Hàm bay
+local function setFlying(state)
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hrp = char:WaitForChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then hum.PlatformStand = state end
+
+    if state then
+        bodyGyro = Instance.new("BodyGyro", hrp)
+        bodyGyro.P = 9e4
+        bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+        bodyGyro.CFrame = hrp.CFrame
+
+        bodyVelocity = Instance.new("BodyVelocity", hrp)
+        bodyVelocity.Velocity = Vector3.new(0,0,0)
+        bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+
+        flying = true
+        toggleButton.Text = "🛫 Fly: ON"
+
+        RS.RenderStepped:Connect(function()
+            if flying then
+                local cf = hrp.CFrame
+                local move = Vector3.new(0,0,0)
+                if UIS:IsKeyDown(Enum.KeyCode.W) then move = move + cf.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.S) then move = move - cf.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.A) then move = move - cf.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.D) then move = move + cf.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0,1,0) end
+                if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then move = move - Vector3.new(0,1,0) end
+
+                bodyGyro.CFrame = cf
+                bodyVelocity.Velocity = move * speed
+            end
+        end)
+    else
+        if bodyGyro then bodyGyro:Destroy() end
+        if bodyVelocity then bodyVelocity:Destroy() end
+        flying = false
+        toggleButton.Text = "🚀 Fly: OFF"
+    end
+end
+
+-- Nút bật/tắt
+toggleButton.MouseButton1Click:Connect(function()
+    setFlying(not flying)
+end)
+
+-- Chỉnh slider
+local function updateSlider(x)
+    local relativeX = math.clamp((x - sliderBack.AbsolutePosition.X) / sliderBack.AbsoluteSize.X, 0, 1)
+    sliderFill.Size = UDim2.new(relativeX, 0, 1, 0)
+    speed = math.floor(relativeX * 100)
+    speedLabel.Text = "Tốc độ: " .. speed
+end
+
+sliderBack.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        updateSlider(input.Position.X)
+    end
+end)
+
+sliderBack.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        updateSlider(input.Position.X)
+    end
+end)
